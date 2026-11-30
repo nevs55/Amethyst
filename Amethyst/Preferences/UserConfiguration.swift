@@ -68,6 +68,7 @@ enum ConfigurationKey: String {
     case installedDesktopLayouts = "installed-desktop-layouts-v1"
     case installedEqualLayouts = "installed-equal-layouts-default-v1"
     case savedDesktops = "saved-desktop-layouts"
+    case rememberedPins = "remembered-window-pins"
     case commandMod = "mod"
     case commandKey = "key"
     case mod1 = "mod1"
@@ -155,7 +156,7 @@ protocol UserConfigurationDelegate: AnyObject {
     func configurationAccessibilityPermissionsDidChange(_ userConfiguration: UserConfiguration)
 }
 
-struct WindowExclusion: Hashable {
+struct WindowExclusion: Hashable, Codable {
     let bundleIdentifier: String
     let title: String
 
@@ -547,6 +548,17 @@ class UserConfiguration: NSObject {
     var savedDesktops: [SavedDesktop] {
         guard let data = storage.object(forKey: .savedDesktops) as? Data else { return [] }
         return (try? JSONDecoder().decode([SavedDesktop].self, from: data)) ?? []
+    }
+
+    var rememberedPins: [RememberedWindowPin] {
+        guard let data = storage.object(forKey: .rememberedPins) as? Data else { return [] }
+        return (try? JSONDecoder().decode([RememberedWindowPin].self, from: data)) ?? []
+    }
+
+    func setRememberedPin(_ pin: RememberedWindowPin?, matching rule: WindowExclusion) throws {
+        var pins = rememberedPins.filter { $0.rule != rule }
+        if let pin { pins.append(pin) }
+        storage.set(try JSONEncoder().encode(pins), forKey: .rememberedPins)
     }
 
     func saveDesktop(_ template: SavedDesktop) throws {

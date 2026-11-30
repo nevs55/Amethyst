@@ -251,11 +251,12 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
         visibleIDs: @escaping () -> Set<CGWindowID>? = CGWindowsInfo<Window>.onScreenIDs
     ) -> Timer {
         let timer = Timer(timeInterval: interval, repeats: true) { _ in
-            let tiledScreens = screens().filter { $0.userConfiguration.tilingEnabled && $0.tiledWindowIDs.count > 1 }
+            let tiledScreens = screens().filter { $0.userConfiguration.tilingEnabled && !$0.tiledWindowIDs.isEmpty }
             guard !tiledScreens.isEmpty, let visible = visibleIDs() else { return }
 
             for screen in tiledScreens where !screen.tiledWindowIDs.isSubset(of: visible) {
-                screen.tiledWindowIDs.formIntersection(visible)
+                // Keep the previous tile IDs until reflow succeeds. A Space transition
+                // can defer reflow, and the next timer tick must retry that close.
                 screen.setNeedsReflow()
             }
         }

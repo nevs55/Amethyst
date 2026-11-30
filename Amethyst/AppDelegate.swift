@@ -52,6 +52,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var windowManager: WindowManager<SIApplication>?
     private var hotKeyManager: HotKeyManager<SIApplication>?
     private var permissionTimer: Timer?
+    private var desktopEditor: DesktopLayoutEditor?
+    private let previewUpdater = PersonalPreviewUpdater()
+    private let rememberedPinItem = NSMenuItem(title: "Remember Selected Window Pin", action: nil, keyEquivalent: "")
     private let disposeBag = DisposeBag()
     private let permissionMenuItem = NSMenuItem(title: "Check Window Access…", action: #selector(AppDelegate.checkWindowAccess(_:)), keyEquivalent: "")
 
@@ -138,6 +141,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.menu = statusItemMenu
         permissionMenuItem.target = self
         statusItemMenu?.insertItem(permissionMenuItem, at: 1)
+        let access = NSMenuItem(title: "Window-Control Status…", action: #selector(showWindowControlStatus), keyEquivalent: "")
+        access.target = self
+        statusItemMenu?.insertItem(access, at: 2)
+        let retile = NSMenuItem(title: "Retile Now", action: #selector(retileNow), keyEquivalent: "")
+        retile.target = self
+        statusItemMenu?.insertItem(retile, at: 3)
+        statusItemMenu?.insertItem(rememberedPinItem, at: 4)
+        let pins = NSMenuItem(title: "Remembered Pins", action: nil, keyEquivalent: "")
+        let pinsMenu = NSMenu(title: pins.title)
+        pinsMenu.delegate = self
+        pins.submenu = pinsMenu
+        statusItemMenu?.insertItem(pins, at: 5)
         statusItem?.highlightMode = true
 
         UserDefaults.standard.rx.observe(Bool.self, ConfigurationKey.hideMenuBarIcon.rawValue)
@@ -221,6 +236,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             configurePinMenuItem(windowName: name, pinned: pinned, enabled: manager.canPinWindow(id)) { [weak manager] in
                 manager?.setWindowPinned(!pinned, forID: id)
             }
+            rememberedPinItem.target = self
+            rememberedPinItem.action = #selector(applyWindowTilingChoice(_:))
+            rememberedPinItem.isEnabled = selectedMenuRule != nil && manager.canPinWindow(id)
+            rememberedPinItem.representedObject = { [weak manager] in
+                do { try manager?.rememberWindowPin(forID: id) } catch { NSApp.presentError(error) }
+            } as () -> Void
             configureWindowTilingMenuItem(windowName: name, floating: floating) { [weak manager] in
                 manager?.setWindowFloating(!floating, forID: id)
             }
@@ -228,6 +249,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             selectedMenuRule = nil
             configureWindowTilingMenuItem()
             configurePinMenuItem()
+            rememberedPinItem.isEnabled = false
+            rememberedPinItem.representedObject = nil
         }
         windowTilingMenuItem?.isHidden = selectedMenuRule.map {
             UserConfiguration.shared.excludesWindow(in: $0.bundleIdentifier, title: $0.title)
@@ -338,6 +361,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @IBAction func checkForUpdates(_ sender: AnyObject) {
+        if Bundle.main.bundleIdentifier == "com.github.nevs55.AmethystPreview" {
+            previewUpdater.check()
+            return
+        }
         #if RELEASE
             SUUpdater.shared().checkForUpdates(sender)
         #endif
@@ -422,6 +449,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         save.target = self
         save.representedObject = manager
         save.isEnabled = ready
+        let create = savedMenu.addItem(withTitle: "Create Layout…", action: #selector(createDesktopLayout), keyEquivalent: "")
+        create.target = self
         if !templates.isEmpty {
             let deleteMenu = NSMenu(title: "Delete Saved Layout")
             savedMenu.addItem(withTitle: deleteMenu.title, action: nil, keyEquivalent: "").submenu = deleteMenu
@@ -450,6 +479,36 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func useCurrentLayoutAsDisplayDefault(_ sender: NSMenuItem) {
         let manager = sender.representedObject as? ScreenManager<WindowManager<SIApplication>>
         manager?.useCurrentLayoutAsDisplayDefault()
+    }
+
+    @objc private func createDesktopLayout() {
+        if desktopEditor?.window?.isVisible != true {
+            desktopEditor = DesktopLayoutEditor()
+            desktopEditor?.save = { try UserConfiguration.shared.saveDesktop($0) }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        desktopEditor?.showWindow(nil)
+    }
+
+    @objc private func retileNow() {
+        windowManager?.reevaluateWindows()
+        windowManager?.markAllScreensForReflow()
+    }
+
+    @objc private func showWindowControlStatus() {
+        let alert = NSAlert()
+        alert.messageText = "Window-Control Status"
+        alert.informativeText = windowManager?.windowAccessSummary ?? "Window-control permission is required to start managing windows."
+        alert.addButton(withTitle: "Done")
+        alert.addButton(withTitle: "Open Permission Settings")
+        alert.addButton(withTitle: "Retry Window Access")
+        let result = alert.runModal()
+        if result == .alertSecondButtonReturn {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        } else if result == .alertThirdButtonReturn {
+            UserConfiguration.shared.refreshAccessibilityPermissions()
+            retileNow()
+        }
     }
 
     @objc private func enableSavedLayout(_ sender: NSMenuItem) {
@@ -596,6 +655,8 @@ extension AppDelegate: NSMenuDelegate {
                 windowTilingMenuItem?.isHidden = false
                 configureWindowTilingMenuItem()
                 configurePinMenuItem()
+                rememberedPinItem.isEnabled = false
+                rememberedPinItem.representedObject = nil
             }
             permissionMenuItem.representedObject = target
             if let name = target?.localizedName {
@@ -609,6 +670,16 @@ extension AppDelegate: NSMenuDelegate {
             populateLayoutsMenu()
         } else if menu === excludedWindowsMenu {
             updateExcludedWindowsMenu(menu, selected: selectedMenuRule, rules: UserConfiguration.shared.savedWindowExclusions, setExcluded: changeSavedExclusion)
+        } else if menu.title == "Remembered Pins" {
+            menu.removeAllItems()
+            for pin in UserConfiguration.shared.rememberedPins {
+                let item = menu.addItem(withTitle: "Forget “\(Self.menuWindowName(pin.rule.title))” — \(pin.rule.bundleIdentifier)", action: #selector(applyWindowTilingChoice(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = { [weak self] in
+                    do { try self?.windowManager?.forgetWindowPin(pin.rule) } catch { NSApp.presentError(error) }
+                } as () -> Void
+            }
+            if menu.items.isEmpty { menu.addItem(withTitle: "No remembered pins", action: nil, keyEquivalent: "").isEnabled = false }
         }
     }
 }

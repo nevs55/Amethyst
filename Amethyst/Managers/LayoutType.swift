@@ -112,6 +112,7 @@ enum LayoutType<Window: WindowType> {
     }
 
     static func addMenuItem(_ item: NSMenuItem, forKey key: String, to menu: NSMenu) {
+        item.image = LayoutPreview.image(for: key)
         let name = from(key: key).menuGroup
         let group: NSMenu
         if let existing = menu.item(withTitle: name)?.submenu {

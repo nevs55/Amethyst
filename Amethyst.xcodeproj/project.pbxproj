@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A14500000000000000000001 /* DesktopTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14500000000000000000002 /* DesktopTools.swift */; };
 		1A4B46EB20AA7717003D5110 /* NSTableView+Amethyst.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4B46EA20AA7717003D5110 /* NSTableView+Amethyst.swift */; };
 		2A6D9A4125E5D24D006A36B5 /* AppManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A6D9A4025E5D24D006A36B5 /* AppManager.swift */; };
 		4000DB10239CA07000365A0C /* WideLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4000DB0F239CA07000365A0C /* WideLayoutTests.swift */; };
@@ -147,6 +148,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		A14500000000000000000002 /* DesktopTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopTools.swift; sourceTree = "<group>"; };
 		1A4B46EA20AA7717003D5110 /* NSTableView+Amethyst.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSTableView+Amethyst.swift"; sourceTree = "<group>"; };
 		2A6D9A4025E5D24D006A36B5 /* AppManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppManager.swift; sourceTree = "<group>"; };
 		4000DB0F239CA07000365A0C /* WideLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WideLayoutTests.swift; sourceTree = "<group>"; };
@@ -497,6 +499,7 @@
 				40578C18232D9CC0006553A0 /* Screen.swift */,
 				400A5E9C2327350C00F0A2C3 /* Space.swift */,
 				18CA92A0E314468093937D51 /* SavedDesktop.swift */,
+				A14500000000000000000002 /* DesktopTools.swift */,
 				4046EFCE2236019400113067 /* Window.swift */,
 				401BC8A71CE8E94000F89B3F /* WindowsInformation.swift */,
 				40583E1229AEF70B008602BB /* ApplicationEventHandler.swift */,
@@ -851,6 +854,7 @@
 				401BC8981CE7E45300F89B3F /* WindowManager.swift in Sources */,
 				400A5E9D2327350C00F0A2C3 /* Space.swift in Sources */,
 				18CA92A0E314468093937D50 /* SavedDesktop.swift in Sources */,
+				A14500000000000000000001 /* DesktopTools.swift in Sources */,
 				401BC8BA1CE9319500F89B3F /* FocusFollowsMouseManager.swift in Sources */,
 				40C1357C1F202AEE00FF9FA7 /* PreferencesWindow.swift in Sources */,
 				40583E1329AEF70B008602BB /* ApplicationEventHandler.swift in Sources */,

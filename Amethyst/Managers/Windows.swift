@@ -232,6 +232,12 @@ final class TrackedWindows<Window: WindowType> {
         windowsByID[id] != nil && floatingMap[id]?.excludedByRule != true
     }
 
+    func restorePin(_ frame: CGRect, display: CGRect, forID id: Window.WindowID) {
+        guard let window = windowsByID[id], canPin(id), !display.isEmpty,
+              !frame.isEmpty, !frame.isInfinite, display.contains(frame) else { return }
+        pins[id] = Pin(owner: window.pid(), frame: frame, display: display)
+    }
+
     func setPinned(_ pinned: Bool, forID id: Window.WindowID) -> Bool {
         guard let window = windowsByID[id], isPinned(id) != pinned else { return false }
         if pinned {

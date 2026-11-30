@@ -1055,3 +1055,66 @@ final class TallWindowCloseTests: XCTestCase {
         }
     }
 }
+
+final class DesktopToolsTests: XCTestCase {
+    func testEditorSplitsAndResizesWithoutGaps() throws {
+        let id = UUID()
+        let bounds = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let split = LayoutRegion.slot(id).splitting(id, vertical: true)
+        let second = try XCTUnwrap(split.slots(in: bounds).last?.0)
+        let region = split.splitting(second, vertical: false).resizingParent(of: second, ratio: 0.3)
+        let slots = region.slots(in: bounds).map { $0.1 }
+        XCTAssertEqual(slots.count, 3)
+        XCTAssertEqual(slots[0], CGRect(x: 0, y: 0, width: 600, height: 800))
+        XCTAssertEqual(slots[1], CGRect(x: 600, y: 0, width: 600, height: 240))
+        XCTAssertEqual(slots[2], CGRect(x: 600, y: 240, width: 600, height: 560))
+        let template = try XCTUnwrap(SavedDesktop(name: "Editor", frames: slots, in: bounds))
+        XCTAssertEqual(template.frames(in: bounds), slots)
+        XCTAssertEqual(slots.reduce(CGFloat.zero) { $0 + $1.width * $1.height }, bounds.width * bounds.height)
+    }
+
+    func testRememberedPinSurvivesStorageAndScalesOnAnotherDisplay() throws {
+        let storage = TestConfigurationStorage()
+        let config = UserConfiguration(storage: storage)
+        let rule = try XCTUnwrap(WindowExclusion(bundleIdentifier: "example.app", title: "Document"))
+        let pin = try XCTUnwrap(RememberedWindowPin(rule: rule, frame: CGRect(x: -1000, y: 0, width: 500, height: 800),
+                                                  bounds: CGRect(x: -1000, y: 0, width: 1000, height: 800), displayID: "external"))
+        try config.setRememberedPin(pin, matching: rule)
+        let reopened = UserConfiguration(storage: storage)
+        let restored = try XCTUnwrap(reopened.rememberedPins.first)
+        XCTAssertEqual(restored.rule, rule)
+        XCTAssertEqual(restored.frame(in: CGRect(x: 0, y: 0, width: 1600, height: 900)), CGRect(x: 0, y: 0, width: 800, height: 900))
+        try reopened.setRememberedPin(pin, matching: rule)
+        XCTAssertEqual(reopened.rememberedPins.count, 1)
+        try reopened.setRememberedPin(nil, matching: rule)
+        XCTAssertTrue(reopened.rememberedPins.isEmpty)
+    }
+
+    func testUpdaterChoosesHighestPreviewBuildAndIgnoresDrafts() throws {
+        func release(_ build: Int, tag: String, draft: Bool = false) -> PreviewRelease {
+            PreviewRelease(tag_name: tag, draft: draft, assets: [.init(name: "Amethyst-preview-\(build).dmg",
+                browser_download_url: URL(string: "https://github.com/nevs55/Amethyst/releases/download/\(tag)/image.dmg")!, digest: nil)])
+        }
+        let releases = [release(143, tag: "per-display-preview.13"), release(145, tag: "per-display-preview.15"),
+                        release(999, tag: "official"), release(146, tag: "per-display-preview.16", draft: true)]
+        XCTAssertEqual(PreviewRelease.newest(in: releases)?.build, 145)
+        XCTAssertNil(PreviewRelease.newest(in: []))
+    }
+
+    @MainActor func testLayoutPreviewsAndEditorOpen() throws {
+        for type in LayoutType<TestWindow>.standardLayouts {
+            let image = try XCTUnwrap(LayoutPreview.image(for: type.key), type.key)
+            XCTAssertEqual(image.size, NSSize(width: 42, height: 28))
+        }
+        let editor = DesktopLayoutEditor()
+        editor.showWindow(nil)
+        defer { editor.close() }
+        let content = try XCTUnwrap(editor.window?.contentView)
+        XCTAssertTrue(editor.window?.isVisible == true)
+        if let folder = ProcessInfo.processInfo.environment["RUNNER_TEMP"],
+           let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
+            content.cacheDisplay(in: content.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("amethyst-layout-editor.png"))
+        }
+    }
+}

@@ -1,5 +1,20 @@
 import Foundation
 
+struct RememberedWindowPin: Codable, Equatable {
+    let rule: WindowExclusion
+    let displayID: String?
+    let geometry: SavedDesktop
+
+    init?(rule: WindowExclusion, frame: CGRect, bounds: CGRect, displayID: String?) {
+        guard let geometry = SavedDesktop(name: rule.title, frames: [frame], in: bounds) else { return nil }
+        self.rule = rule
+        self.displayID = displayID
+        self.geometry = geometry
+    }
+
+    func frame(in bounds: CGRect) -> CGRect? { geometry.frames(in: bounds).first }
+}
+
 /// A reusable template contains only a name and rectangles in unit display coordinates.
 struct SavedDesktop: Codable, Equatable {
     let id: UUID

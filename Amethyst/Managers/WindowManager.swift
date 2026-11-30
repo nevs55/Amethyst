@@ -66,6 +66,7 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
     private var screens: Screens
     private let windows = TrackedWindows<Window>()
     private var windowClosureTimer: Timer?
+    private var restoredPinIDs = Set<Window.WindowID>()
     private var lastReflowTime = Date()
     private var lastFocusDate: Date?
     private var pendingTabDetection: [Window.WindowID: Window] = [:]
@@ -347,6 +348,7 @@ extension WindowManager {
     }
 
     fileprivate func remove(window: Window, minimized: Bool = false) {
+        if !minimized { restoredPinIDs.remove(window.id()) }
         log.debug("Removing window: \(window)")
         pendingTabDetection.removeValue(forKey: window.id())
         earlyFocusedWindows.remove(window.id())
@@ -384,8 +386,57 @@ extension WindowManager {
 
     func canPinWindow(_ id: Window.WindowID) -> Bool { windows.canPin(id) }
 
+    func rememberWindowPin(forID id: Window.WindowID) throws {
+        guard let window = windows.window(withID: id), let screen = window.screen(),
+              let rule = WindowExclusion(bundleIdentifier: NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier, title: window.title()),
+              let pin = RememberedWindowPin(rule: rule, frame: window.frame(), bounds: screen.frameIncludingDockAndMenu(), displayID: screen.screenID()),
+              windows.canPin(id) else { return }
+        try userConfiguration.setRememberedPin(pin, matching: rule)
+        if let application = applications[window.pid()] { updateExclusionObservation(for: application, bundle: rule.bundleIdentifier) }
+        setWindowPinned(true, forID: id)
+    }
+
+    func forgetWindowPin(_ rule: WindowExclusion) throws {
+        try userConfiguration.setRememberedPin(nil, matching: rule)
+        for window in windows.windows where NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier == rule.bundleIdentifier && window.title() == rule.title {
+            setWindowPinned(false, forID: window.id())
+        }
+        for (_, application) in applications {
+            if let bundle = NSRunningApplication(processIdentifier: application.pid())?.bundleIdentifier {
+                updateExclusionObservation(for: application, bundle: bundle)
+            }
+        }
+    }
+
+    private func restoreRememberedPin(for window: Window) {
+        guard !restoredPinIDs.contains(window.id()), !windows.isPinned(window.id()), windows.canPin(window.id()),
+              let rule = WindowExclusion(bundleIdentifier: NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier, title: window.title()),
+              let pin = userConfiguration.rememberedPins.first(where: { $0.rule == rule }), let current = window.screen() else { return }
+        let screen = Screen.availableScreens.first { $0.screenID() == pin.displayID } ?? current
+        let bounds = screen.frameIncludingDockAndMenu()
+        guard let frame = pin.frame(in: bounds) else { return }
+        windows.restorePin(frame, display: bounds, forID: window.id())
+        restoredPinIDs.insert(window.id())
+        window.setFrame(frame, withThreshold: CGSize(width: 1, height: 1))
+        markAllScreensForReflow()
+    }
+
+    var windowAccessSummary: String {
+        let tracked = applications.keys.sorted().compactMap { pid -> String? in
+            guard let app = NSRunningApplication(processIdentifier: pid) else { return nil }
+            return "\(app.localizedName ?? "App"): \(trackedWindowCount(for: pid)) tracked windows"
+        }
+        let denied = deniedApplicationPIDs.sorted().compactMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
+        return (["Window-control permission: \(AXIsProcessTrusted() ? "granted" : "required")"]
+                + denied.map { "Access denied: \($0)" } + tracked).joined(separator: "\n")
+    }
+
     func setWindowPinned(_ pinned: Bool, forID id: Window.WindowID) {
         guard let window = windows.window(withID: id) else { return }
+        restoredPinIDs.insert(id)
+        if !pinned, let rule = WindowExclusion(bundleIdentifier: NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier, title: window.title()) {
+            do { try userConfiguration.setRememberedPin(nil, matching: rule) } catch { NSApp.presentError(error) }
+        }
         let wasFloating = windows.isWindowFloating(window)
         guard windows.setPinned(pinned, forID: id) else { return }
         if wasFloating != windows.isWindowFloating(window), let screen = window.screen() {
@@ -406,7 +457,7 @@ extension WindowManager {
 
     private func updateExclusionObservation(for application: AnyApplication<Application>, bundle: String) {
         let pid = application.pid()
-        let enabled = userConfiguration.hasWindowExclusions(in: bundle)
+        let enabled = userConfiguration.hasWindowExclusions(in: bundle) || userConfiguration.rememberedPins.contains { $0.rule.bundleIdentifier == bundle }
         guard enabled != (exclusionBundlesByPID[pid] != nil) else { return }
         if enabled {
             exclusionBundlesByPID[pid] = bundle
@@ -416,6 +467,7 @@ extension WindowManager {
                     guard let self, self.exclusionBundlesByPID[pid] == bundle,
                           let window = Window(element: element), self.windows.isWindowTracked(window) else { return }
                     self.refreshSavedExclusion(for: window)
+                    self.restoreRememberedPin(for: window)
                 }
             }
         } else {
@@ -444,6 +496,7 @@ extension WindowManager {
     }
 
     func setWindowFloating(_ floating: Bool, forID id: Window.WindowID) {
+        if floating { restoredPinIDs.insert(id) }
         guard let window = windows.setFloatingOverride(floating, forID: id) else { return }
         guard let screen = window.screen() else {
             markAllScreensForReflow()
@@ -713,6 +766,7 @@ extension WindowManager {
             }
         }
 
+        restoreRememberedPin(for: window)
         markScreenForReflow(screen)
     }
 
