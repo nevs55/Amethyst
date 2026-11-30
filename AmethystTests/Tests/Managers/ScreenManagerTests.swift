@@ -1060,7 +1060,7 @@ final class DesktopToolsTests: XCTestCase {
     func testEditorSplitsAndResizesWithoutGaps() throws {
         let id = UUID()
         let bounds = CGRect(x: 0, y: 0, width: 1200, height: 800)
-        let split = LayoutRegion.slot(id).splitting(id, vertical: true)
+        let split = DesktopRegion.slot(id).splitting(id, vertical: true)
         let second = try XCTUnwrap(split.slots(in: bounds).last?.0)
         let region = split.splitting(second, vertical: false).resizingParent(of: second, ratio: 0.3)
         let slots = region.slots(in: bounds).map { $0.1 }

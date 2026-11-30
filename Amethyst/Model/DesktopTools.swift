@@ -3,9 +3,9 @@ import CryptoKit
 import Silica
 import SwiftyJSON
 
-indirect enum LayoutRegion {
+indirect enum DesktopRegion {
     case slot(UUID)
-    case split(vertical: Bool, ratio: CGFloat, first: LayoutRegion, second: LayoutRegion)
+    case split(vertical: Bool, ratio: CGFloat, first: DesktopRegion, second: DesktopRegion)
 
     func slots(in bounds: CGRect) -> [(UUID, CGRect)] {
         switch self {
@@ -17,7 +17,7 @@ indirect enum LayoutRegion {
         }
     }
 
-    func splitting(_ id: UUID, vertical: Bool) -> LayoutRegion {
+    func splitting(_ id: UUID, vertical: Bool) -> DesktopRegion {
         switch self {
         case .slot(let key):
             return key == id ? .split(vertical: vertical, ratio: 0.5, first: self, second: .slot(UUID())) : self
@@ -26,7 +26,7 @@ indirect enum LayoutRegion {
         }
     }
 
-    func resizingParent(of id: UUID, ratio: CGFloat) -> LayoutRegion {
+    func resizingParent(of id: UUID, ratio: CGFloat) -> DesktopRegion {
         switch self {
         case .slot: return self
         case let .split(axis, oldRatio, first, second):
@@ -38,7 +38,7 @@ indirect enum LayoutRegion {
 }
 
 final class LayoutCanvas: NSView {
-    var region = LayoutRegion.slot(UUID()) { didSet { needsDisplay = true } }
+    var region = DesktopRegion.slot(UUID()) { didSet { needsDisplay = true } }
     var selected: UUID? { didSet { needsDisplay = true } }
     override var isFlipped: Bool { true }
     override func draw(_ dirtyRect: NSRect) {
@@ -58,7 +58,7 @@ final class LayoutCanvas: NSView {
 final class DesktopLayoutEditor: NSWindowController {
     let canvas = LayoutCanvas(frame: NSRect(x: 20, y: 85, width: 600, height: 330))
     private let name = NSTextField(frame: NSRect(x: 20, y: 445, width: 600, height: 24))
-    private var history: [LayoutRegion] = []
+    private var history: [DesktopRegion] = []
     var save: ((SavedDesktop) throws -> Void)?
 
     init() {
@@ -203,7 +203,10 @@ final class PersonalPreviewUpdater {
                     let script = folder.appendingPathComponent("Build-Amethyst-Personal.command")
                     try data.write(to: script, options: .atomic)
                     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-                    NSWorkspace.shared.open(script)
+                    let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+                    NSWorkspace.shared.open([script], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                        if let error { DispatchQueue.main.async { NSApp.presentError(error) } }
+                    }
                 } catch { NSApp.presentError(error) }
             }
         }.resume()
@@ -344,6 +347,6 @@ final class WindowAccessDashboard: NSWindowController {
     }
     @objc private func retryAccess() { retry?(); refresh() }
     @objc private func settings() {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security")!)
     }
 }
