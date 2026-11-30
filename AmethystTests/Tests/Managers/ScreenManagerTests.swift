@@ -1140,7 +1140,7 @@ extension TallWindowCloseTests {
         delegate.didReflow = { initial.fulfill() }
         manager.updateSpace(to: Space(id: 1, type: CGSSpaceTypeUser, uuid: "retry-space"))
         await fulfillment(of: [initial], timeout: 5)
-        XCTAssertEqual(manager.tiledWindowIDs, [9001])
+        XCTAssertEqual(window.frame(), screen.frameIncludingDockAndMenu())
         TestScreen.descriptions = []
         visible = []
         let deferred = expectation(description: "Reflow waits for Space information")
@@ -1149,13 +1149,13 @@ extension TallWindowCloseTests {
         let timer = ScreenManager.observeWindowClosures(on: { [manager] }, interval: 0.05, visibleIDs: { visible })
         defer { timer.invalidate() }
         await fulfillment(of: [deferred], timeout: 0.4)
-        XCTAssertEqual(manager.tiledWindowIDs, [9001], "Keep the old tile until a successful reflow")
+        XCTAssertEqual(window.frame(), screen.frameIncludingDockAndMenu())
         TestScreen.descriptions = descriptions
         let recovered = expectation(description: "Close retries without another input event")
         delegate.didReflow = { recovered.fulfill() }
         await fulfillment(of: [recovered], timeout: 5)
         delegate.didReflow = nil
-        XCTAssertTrue(manager.tiledWindowIDs.isEmpty)
+        XCTAssertTrue(tracker.windowSet(forActiveWindowsOnScreen: screen).windows.isEmpty)
     }
 }
 
