@@ -257,7 +257,8 @@ enum LayoutPreview {
     static func image(for key: String) -> NSImage? {
         if case .custom = LayoutType<LayoutPreviewWindow>.from(key: key) { return nil }
         guard let layout = LayoutType<LayoutPreviewWindow>.layoutForKey(key) else { return nil }
-        let windows = (0..<4).map { _ in LayoutPreviewWindow() }
+        let count = (layout as? SavedDesktopLayout<LayoutPreviewWindow>)?.template.slots.count ?? 4
+        let windows = (0..<count).map { _ in LayoutPreviewWindow() }
         if let stateful = layout as? StatefulLayout<LayoutPreviewWindow> {
             windows.forEach { stateful.updateWithChange(.add(window: $0)) }
         }
@@ -333,7 +334,7 @@ final class WindowAccessDashboard: NSWindowController {
                 let result = AXUIElementGetAttributeValueCount(element, kAXWindowsAttribute as CFString, &count)
                 let status: String
                 switch result {
-                case .success: status = "access granted, \(count) readable windows"
+                case .success: status = "window list readable, \(count) windows"
                 case .apiDisabled: status = "access denied by macOS (AX \(result.rawValue))"
                 default: status = "window list unavailable (AX \(result.rawValue))"
                 }
