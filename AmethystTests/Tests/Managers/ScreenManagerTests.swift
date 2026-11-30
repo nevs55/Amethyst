@@ -1111,11 +1111,10 @@ final class DesktopToolsTests: XCTestCase {
         defer { editor.close() }
         let content = try XCTUnwrap(editor.window?.contentView)
         XCTAssertTrue(editor.window?.isVisible == true)
-        if let folder = ProcessInfo.processInfo.environment["RUNNER_TEMP"],
-           let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
-            content.cacheDisplay(in: content.bounds, to: bitmap)
-            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("amethyst-layout-editor.png"))
-        }
+        let bitmap = try XCTUnwrap(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: bitmap)
+        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: URL(fileURLWithPath: "/tmp/amethyst-layout-editor.png"))
     }
 }
 

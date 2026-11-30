@@ -67,7 +67,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: layout-editor-preview
-          path: ${{ runner.temp }}/amethyst-layout-editor.png
+          path: /tmp/amethyst-layout-editor.png
       - uses: actions/upload-artifact@v4
         with:
           name: Amethyst-per-display-preview
