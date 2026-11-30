@@ -66,6 +66,7 @@ enum ConfigurationKey: String {
     case displayLayoutDefaults = "display-layout-defaults"
     case savedWindowExclusions = "saved-window-exclusions"
     case installedDesktopLayouts = "installed-desktop-layouts-v1"
+    case installedEqualColumns = "installed-equal-columns-default-v1"
     case savedDesktops = "saved-desktop-layouts"
     case commandMod = "mod"
     case commandKey = "key"
@@ -322,6 +323,16 @@ class UserConfiguration: NSObject {
             }
 
             storage.set(hasLocalConfigurationValue ? value : defaultValue?.rawValue, forKey: key)
+        }
+        // Make Equal Columns available and first in the rotation once on upgrade.
+        if !storage.bool(forKey: .installedEqualColumns),
+           let defaults = defaultConfiguration?[ConfigurationKey.layouts.rawValue].arrayObject as? [String],
+           defaults.contains("builtin-equal-columns") {
+            let configured: Any? = configurationValueForKey(.layouts, fallbackToDefault: false)
+            if configured == nil, let keys = storage.stringArray(forKey: .layouts) {
+                storage.set(["builtin-equal-columns"] + keys.filter { $0 != "builtin-equal-columns" }, forKey: .layouts)
+            }
+            storage.set(true, forKey: .installedEqualColumns)
         }
         // Offer these presets once on upgrade. Subsequent launches honor removals in Preferences.
         if !storage.bool(forKey: .installedDesktopLayouts), let keys = storage.stringArray(forKey: .layouts),

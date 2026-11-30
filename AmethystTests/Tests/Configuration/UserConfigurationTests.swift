@@ -580,6 +580,25 @@ class UserConfigurationTests: QuickSpec {
         }
 
         describe("load configuration") {
+            it("makes equal columns the first layout on upgrade only once") {
+                let configuration = UserConfiguration(storage: TestConfigurationStorage())
+                configuration.defaultConfiguration = JSON(["layouts": ["builtin-equal-columns", "tall"]])
+                configuration.setLayoutKeys(["wide", "tall", "wide"])
+                configuration.loadConfiguration()
+                expect(configuration.layoutKeys()).to(equal(["builtin-equal-columns", "wide", "tall", "wide"]))
+                configuration.setLayoutKeys(["tall"])
+                configuration.loadConfiguration()
+                expect(configuration.layoutKeys()).to(equal(["tall"]))
+            }
+
+            it("preserves explicit dotfile layouts when installing equal columns") {
+                let configuration = UserConfiguration(storage: TestConfigurationStorage())
+                configuration.defaultConfiguration = JSON(["layouts": ["builtin-equal-columns", "tall"]])
+                configuration.configurationYAML = ["layouts": ["wide"]]
+                configuration.loadConfiguration()
+                expect(configuration.layoutKeys()).to(equal(["wide"]))
+            }
+
             it("appends missing desktop presets once and respects subsequent removals") {
                 let configuration = UserConfiguration(storage: TestConfigurationStorage())
                 let desktop = LayoutType<TestWindow>.desktopLayouts.map(\.key)
