@@ -238,7 +238,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 manager?.setWindowPinned(!pinned, forID: id)
             }
             rememberedPinItem.target = self
-            rememberedPinItem.action = #selector(applyWindowTilingChoice(_:))
+            rememberedPinItem.action = selectedMenuRule != nil && manager.canPinWindow(id) ? #selector(applyWindowTilingChoice(_:)) : nil
             rememberedPinItem.isEnabled = selectedMenuRule != nil && manager.canPinWindow(id)
             rememberedPinItem.representedObject = { [weak manager] in
                 do { try manager?.rememberWindowPin(forID: id) } catch { NSApp.presentError(error) }
@@ -250,6 +250,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             selectedMenuRule = nil
             configureWindowTilingMenuItem()
             configurePinMenuItem()
+            rememberedPinItem.action = nil
             rememberedPinItem.isEnabled = false
             rememberedPinItem.representedObject = nil
         }
@@ -654,7 +655,8 @@ extension AppDelegate: NSMenuDelegate {
                 windowTilingMenuItem?.isHidden = false
                 configureWindowTilingMenuItem()
                 configurePinMenuItem()
-                rememberedPinItem.isEnabled = false
+                rememberedPinItem.action = nil
+            rememberedPinItem.isEnabled = false
                 rememberedPinItem.representedObject = nil
             }
             permissionMenuItem.representedObject = target
