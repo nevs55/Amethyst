@@ -3,16 +3,21 @@ import Foundation
 struct RememberedWindowPin: Codable, Equatable {
     let rule: WindowExclusion
     let displayID: String?
-    let geometry: SavedDesktop
+    let normalizedFrame: CGRect
 
     init?(rule: WindowExclusion, frame: CGRect, bounds: CGRect, displayID: String?) {
-        guard let geometry = SavedDesktop(name: rule.title, frames: [frame], in: bounds) else { return nil }
+        guard !bounds.isEmpty, !bounds.isInfinite, !frame.isEmpty, !frame.isInfinite, bounds.intersects(frame) else { return nil }
         self.rule = rule
         self.displayID = displayID
-        self.geometry = geometry
+        self.normalizedFrame = CGRect(x: (frame.minX - bounds.minX) / bounds.width, y: (frame.minY - bounds.minY) / bounds.height,
+                                      width: frame.width / bounds.width, height: frame.height / bounds.height)
     }
 
-    func frame(in bounds: CGRect) -> CGRect? { geometry.frames(in: bounds).first }
+    func frame(in bounds: CGRect) -> CGRect? {
+        guard !bounds.isEmpty, !bounds.isInfinite else { return nil }
+        return CGRect(x: bounds.minX + normalizedFrame.minX * bounds.width, y: bounds.minY + normalizedFrame.minY * bounds.height,
+                      width: normalizedFrame.width * bounds.width, height: normalizedFrame.height * bounds.height).integral
+    }
 }
 
 /// A reusable template contains only a name and rectangles in unit display coordinates.

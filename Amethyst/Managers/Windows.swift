@@ -234,7 +234,7 @@ final class TrackedWindows<Window: WindowType> {
 
     func restorePin(_ frame: CGRect, display: CGRect, forID id: Window.WindowID) {
         guard let window = windowsByID[id], canPin(id), !display.isEmpty,
-              !frame.isEmpty, !frame.isInfinite, display.contains(frame) else { return }
+              !frame.isEmpty, !frame.isInfinite, display.intersects(frame) else { return }
         pins[id] = Pin(owner: window.pid(), frame: frame, display: display)
     }
 

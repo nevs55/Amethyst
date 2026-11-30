@@ -1158,3 +1158,24 @@ extension TallWindowCloseTests {
         XCTAssertTrue(manager.tiledWindowIDs.isEmpty)
     }
 }
+
+extension DesktopToolsTests {
+    func testRestoringMultiplePinsUsesNewWindowIdentities() throws {
+        let bounds = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let screen = TestScreen(frame: bounds)
+        let tracker = TrackedWindows<TestWindow>()
+        let windows = try (0..<2).map { _ in try XCTUnwrap(TestWindow(element: nil)) }
+        for (index, window) in windows.enumerated() {
+            window.testScreen = screen
+            tracker.add(window: window, atFront: false)
+            tracker.restorePin(CGRect(x: index * 600, y: 0, width: 600, height: 800), display: bounds, forID: window.id())
+        }
+        let layoutWindows = tracker.windowSet(forWindows: windows).windows
+        XCTAssertEqual(layoutWindows.map(\.pinnedFrame), [CGRect(x: 0, y: 0, width: 600, height: 800), CGRect(x: 600, y: 0, width: 600, height: 800)])
+        XCTAssertTrue(tracker.setPinned(false, forID: windows[0].id()))
+        XCTAssertTrue(tracker.isPinned(windows[1].id()))
+        let rule = try XCTUnwrap(WindowExclusion(bundleIdentifier: "example.app", title: "Partially Offscreen"))
+        let pin = try XCTUnwrap(RememberedWindowPin(rule: rule, frame: CGRect(x: -100, y: 0, width: 700, height: 800), bounds: bounds, displayID: nil))
+        XCTAssertEqual(pin.frame(in: bounds), CGRect(x: -100, y: 0, width: 700, height: 800))
+    }
+}

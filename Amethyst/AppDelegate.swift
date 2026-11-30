@@ -509,6 +509,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         accessDashboard?.showWindow(nil)
         accessDashboard?.refresh()
     }
+
     @objc private func enableSavedLayout(_ sender: NSMenuItem) {
         let config = UserConfiguration.shared
         guard let manager = sender.representedObject as? ScreenManager<WindowManager<SIApplication>>,
