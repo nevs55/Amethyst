@@ -1,12 +1,13 @@
 {
     "layouts": [
         "builtin-equal-columns",
+        "builtin-equal-rows",
+        "builtin-grid",
         "tall",
         "wide",
         "fullscreen",
         "column",
-        "builtin-grid",
-        "builtin-equal-rows",
+        
         "builtin-main-left-grid",
         "builtin-top-pair",
         "builtin-main-below"

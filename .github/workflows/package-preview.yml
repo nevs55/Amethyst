@@ -107,11 +107,14 @@ jobs:
             sleep 1
           done
           defaults export com.github.nevs55.AmethystPreview "$RUNNER_TEMP/preview-prefs.plist"
-          test "$("$plist" -c 'Print layouts:1' "$RUNNER_TEMP/preview-prefs.plist")" = wide
-          test "$("$plist" -c 'Print layouts:2' "$RUNNER_TEMP/preview-prefs.plist")" = tall
           test "$("$plist" -c 'Print layouts:3' "$RUNNER_TEMP/preview-prefs.plist")" = wide
-          test "$("$plist" -c 'Print layouts:4' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-main-left-grid
-          test "$("$plist" -c 'Print layouts:5' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-top-pair
-          test "$("$plist" -c 'Print layouts:6' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-main-below
+          test "$("$plist" -c 'Print layouts:4' "$RUNNER_TEMP/preview-prefs.plist")" = tall
+          test "$("$plist" -c 'Print layouts:5' "$RUNNER_TEMP/preview-prefs.plist")" = wide
+          test "$("$plist" -c 'Print layouts:6' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-main-left-grid
+          test "$("$plist" -c 'Print layouts:7' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-top-pair
+          test "$("$plist" -c 'Print layouts:8' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-main-below
 
           test "$("$plist" -c 'Print layouts:0' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-equal-columns
+
+          test "$("$plist" -c 'Print layouts:1' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-equal-rows
+          test "$("$plist" -c 'Print layouts:2' "$RUNNER_TEMP/preview-prefs.plist")" = builtin-grid
