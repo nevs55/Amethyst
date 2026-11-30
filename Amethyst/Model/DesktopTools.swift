@@ -74,10 +74,10 @@ final class DesktopLayoutEditor: NSWindowController {
         let hint = NSTextField(labelWithString: "Select a region, split it, then adjust its divider.")
         hint.frame = NSRect(x: 20, y: 418, width: 600, height: 20)
         window.contentView?.addSubview(hint)
-        button("Split Columns", x: 20, action: #selector(splitColumns))
-        button("Split Rows", x: 165, action: #selector(splitRows))
-        button("Undo", x: 310, action: #selector(undoSplit))
-        button("Save Layout", x: 485, action: #selector(saveLayout))
+        button("Split Columns", originX: 20, action: #selector(splitColumns))
+        button("Split Rows", originX: 165, action: #selector(splitRows))
+        button("Undo", originX: 310, action: #selector(undoSplit))
+        button("Save Layout", originX: 485, action: #selector(saveLayout))
         let slider = NSSlider(value: 50, minValue: 10, maxValue: 90, target: self, action: #selector(resize(_:)))
         slider.frame = NSRect(x: 20, y: 25, width: 600, height: 24)
         slider.toolTip = "Divider position for the selected region"
@@ -85,13 +85,13 @@ final class DesktopLayoutEditor: NSWindowController {
         window.contentView?.addSubview(slider)
     }
     required init?(coder: NSCoder) { fatalError("Use init()") }
-    private func button(_ title: String, x: CGFloat, action: Selector) {
+    private func button(_ title: String, originX: CGFloat, action: Selector) {
         let button = NSButton(title: title, target: self, action: action)
-        button.frame = NSRect(x: x, y: 55, width: 135, height: 28)
+        button.frame = NSRect(x: originX, y: 55, width: 135, height: 28)
         window?.contentView?.addSubview(button)
     }
     private func split(vertical: Bool) {
-        guard let id = canvas.selected, canvas.region.slots(in: canvas.bounds).count < 24 else { return }
+        guard let id = canvas.selected else { return }
         history.append(canvas.region)
         canvas.region = canvas.region.splitting(id, vertical: vertical)
     }
@@ -119,11 +119,19 @@ final class DesktopLayoutEditor: NSWindowController {
 
 struct PreviewRelease: Decodable {
     struct Asset: Decodable {
+        enum CodingKeys: String, CodingKey {
+            case name, digest
+            case downloadURL = "browser_download_url"
+        }
         let name: String
-        let browser_download_url: URL
+        let downloadURL: URL
         let digest: String?
     }
-    let tag_name: String
+    enum CodingKeys: String, CodingKey {
+        case tagName = "tag_name"
+        case draft, assets
+    }
+    let tagName: String
     let draft: Bool
     let assets: [Asset]
     var build: Int? {
@@ -133,7 +141,7 @@ struct PreviewRelease: Decodable {
         }.max()
     }
     static func newest(in releases: [PreviewRelease]) -> PreviewRelease? {
-        releases.filter { !$0.draft && $0.tag_name.hasPrefix("per-display-preview.") && $0.build != nil }
+        releases.filter { !$0.draft && $0.tagName.hasPrefix("per-display-preview.") && $0.build != nil }
             .max { ($0.build ?? 0) < ($1.build ?? 0) }
     }
 }
@@ -173,14 +181,14 @@ final class PersonalPreviewUpdater {
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         guard let asset = release.assets.first(where: { $0.name == "Build-Amethyst-Personal.command" }),
-              asset.browser_download_url.host == "github.com",
-              asset.browser_download_url.path.hasPrefix("/nevs55/Amethyst/releases/download/"),
+              asset.downloadURL.host == "github.com",
+              asset.downloadURL.path.hasPrefix("/nevs55/Amethyst/releases/download/"),
               let digest = asset.digest, digest.hasPrefix("sha256:") else {
-            NSWorkspace.shared.open(URL(string: "https://github.com/nevs55/Amethyst/releases/tag/\(release.tag_name)")!)
+            NSWorkspace.shared.open(URL(string: "https://github.com/nevs55/Amethyst/releases/tag/\(release.tagName)")!)
             return
         }
         busy = true
-        URLSession.shared.dataTask(with: asset.browser_download_url) { data, response, error in
+        URLSession.shared.dataTask(with: asset.downloadURL) { data, response, error in
             DispatchQueue.main.async {
                 self.busy = false
                 do {
@@ -292,11 +300,11 @@ final class WindowAccessDashboard: NSWindowController {
         scroll.documentView = report
         report.frame = scroll.bounds
         window.contentView?.addSubview(scroll)
-        for (title, x, action) in [("Refresh", CGFloat(15), #selector(refresh)),
+        for (title, originX, action) in [("Refresh", CGFloat(15), #selector(refresh)),
                                    ("Retry Access", CGFloat(155), #selector(retryAccess)),
                                    ("Permission Settings", CGFloat(345), #selector(settings))] {
             let button = NSButton(title: title, target: self, action: action)
-            button.frame = NSRect(x: x, y: 20, width: x == 15 ? 130 : 190, height: 30)
+            button.frame = NSRect(x: originX, y: 20, width: originX == 15 ? 130 : 190, height: 30)
             window.contentView?.addSubview(button)
         }
     }

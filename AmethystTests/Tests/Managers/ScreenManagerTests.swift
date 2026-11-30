@@ -1092,8 +1092,8 @@ final class DesktopToolsTests: XCTestCase {
 
     func testUpdaterChoosesHighestPreviewBuildAndIgnoresDrafts() throws {
         func release(_ build: Int, tag: String, draft: Bool = false) -> PreviewRelease {
-            PreviewRelease(tag_name: tag, draft: draft, assets: [.init(name: "Amethyst-preview-\(build).dmg",
-                browser_download_url: URL(string: "https://github.com/nevs55/Amethyst/releases/download/\(tag)/image.dmg")!, digest: nil)])
+            PreviewRelease(tagName: tag, draft: draft, assets: [.init(name: "Amethyst-preview-\(build).dmg",
+                downloadURL: URL(string: "https://github.com/nevs55/Amethyst/releases/download/\(tag)/image.dmg")!, digest: nil)])
         }
         let releases = [release(143, tag: "per-display-preview.13"), release(145, tag: "per-display-preview.15"),
                         release(999, tag: "official"), release(146, tag: "per-display-preview.16", draft: true)]
