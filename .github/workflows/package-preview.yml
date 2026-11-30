@@ -57,20 +57,20 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print DTSDKName' "$app/Contents/Info.plist")" = macosx27.0
           codesign -dvv "$app" 2>&1 | grep -Fx 'Identifier=com.github.nevs55.AmethystPreview'
           digest=$(shasum -a 256 "$image" | awk '{print $1}')
-          sed -e "s/__DMG_SHA256__/$digest/" -e "s/__BUILD__/144/g" packaging/Update-Amethyst.command.in > Update-Amethyst-144.command
-          chmod +x Update-Amethyst-144.command
-          bash -n Update-Amethyst-144.command
+          sed -e "s/__DMG_SHA256__/$digest/" -e "s/__BUILD__/144/g" packaging/Update-Amethyst.command.in > Update-Amethyst.command
+          chmod +x Update-Amethyst.command
+          bash -n Update-Amethyst.command
           sed -e "s/__SOURCE_REVISION__/$GITHUB_SHA/g" -e 's/__PERSONAL_BUILD__/144/g' \
-            packaging/Build-Amethyst-Personal.command.in > Build-Amethyst-144-Personal.command
-          chmod +x Build-Amethyst-144-Personal.command
-          bash -n Build-Amethyst-144-Personal.command
+            packaging/Build-Amethyst-Personal.command.in > Build-Amethyst-Personal.command
+          chmod +x Build-Amethyst-Personal.command
+          bash -n Build-Amethyst-Personal.command
       - uses: actions/upload-artifact@v4
         with:
           name: Amethyst-per-display-preview
           path: |
             Amethyst-preview-144.dmg
-            Update-Amethyst-144.command
-            Build-Amethyst-144-Personal.command
+            Update-Amethyst.command
+            Build-Amethyst-Personal.command
           compression-level: 0
           if-no-files-found: error
 
@@ -95,7 +95,7 @@ jobs:
           open /Applications/Amethyst.app
           defaults write com.github.nevs55.AmethystPreview layouts -array wide tall wide builtin-main-left-grid builtin-top-pair builtin-main-below
           defaults write com.github.nevs55.AmethystPreview display-layout-defaults -dict external tall
-          /bin/bash Update-Amethyst-144.command | tee "$RUNNER_TEMP/upgrade.log"
+          /bin/bash Update-Amethyst.command | tee "$RUNNER_TEMP/upgrade.log"
           backup=$(sed -n 's/^Previous app saved at //p' "$RUNNER_TEMP/upgrade.log")
           plist=/usr/libexec/PlistBuddy
           test "$("$plist" -c 'Print CFBundleVersion' "$backup/Contents/Info.plist")" = 143
