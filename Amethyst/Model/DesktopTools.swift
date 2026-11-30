@@ -267,3 +267,75 @@ enum LayoutPreview {
         return image
     }
 }
+
+final class WindowAccessDashboard: NSWindowController {
+    private let report = NSTextView(frame: .zero)
+    private let queue = OperationQueue()
+    private var generation = UUID()
+    var trackedCount: ((pid_t) -> Int)?
+    var retry: (() -> Void)?
+
+    init() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 450),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        super.init(window: window)
+        window.title = "Window-Control Status"
+        window.center()
+        queue.maxConcurrentOperationCount = 3
+        let scroll = NSScrollView(frame: NSRect(x: 15, y: 65, width: 590, height: 370))
+        scroll.autoresizingMask = [.width, .height]
+        scroll.hasVerticalScroller = true
+        report.isEditable = false
+        report.isSelectable = true
+        report.font = NSFont.systemFont(ofSize: 13)
+        report.autoresizingMask = [.width]
+        scroll.documentView = report
+        report.frame = scroll.bounds
+        window.contentView?.addSubview(scroll)
+        for (title, x, action) in [("Refresh", CGFloat(15), #selector(refresh)),
+                                   ("Retry Access", CGFloat(155), #selector(retryAccess)),
+                                   ("Permission Settings", CGFloat(345), #selector(settings))] {
+            let button = NSButton(title: title, target: self, action: action)
+            button.frame = NSRect(x: x, y: 20, width: x == 15 ? 130 : 190, height: 30)
+            window.contentView?.addSubview(button)
+        }
+    }
+    required init?(coder: NSCoder) { fatalError("Use init()") }
+    @objc func refresh() {
+        queue.cancelAllOperations()
+        generation = UUID()
+        let token = generation
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+            .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
+        var rows = apps.map { "\($0.localizedName ?? "App") — checking…" }
+        let trusted = AXIsProcessTrusted() ? "granted" : "not granted"
+        let header = "Process-wide permission is \(trusted). Individual apps may grant access separately.\n\n"
+        report.string = header + rows.joined(separator: "\n\n")
+        for (index, app) in apps.enumerated() {
+            let pid = app.processIdentifier
+            let name = app.localizedName ?? "App"
+            let tracked = trackedCount?(pid) ?? 0
+            queue.addOperation { [weak self] in
+                let element = AXUIElementCreateApplication(pid)
+                AXUIElementSetMessagingTimeout(element, 0.5)
+                var count = 0
+                let result = AXUIElementGetAttributeValueCount(element, kAXWindowsAttribute as CFString, &count)
+                let status: String
+                switch result {
+                case .success: status = "access granted, \(count) readable windows"
+                case .apiDisabled: status = "access denied by macOS (AX \(result.rawValue))"
+                default: status = "window list unavailable (AX \(result.rawValue))"
+                }
+                DispatchQueue.main.async {
+                    guard let self, self.generation == token else { return }
+                    rows[index] = "\(name) — \(status), \(tracked) tracked"
+                    self.report.string = header + rows.joined(separator: "\n\n")
+                }
+            }
+        }
+    }
+    @objc private func retryAccess() { retry?(); refresh() }
+    @objc private func settings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+}

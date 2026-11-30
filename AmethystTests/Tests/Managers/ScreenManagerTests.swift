@@ -1118,3 +1118,43 @@ final class DesktopToolsTests: XCTestCase {
         }
     }
 }
+
+extension TallWindowCloseTests {
+    @MainActor func testLastWindowCloseRetriesAfterSpaceInformationRecovers() async throws {
+        let screen = TestScreen(frame: CGRect(x: 0, y: 0, width: 1200, height: 800), id: "external")
+        let previous = TestScreen.descriptions
+        defer { TestScreen.descriptions = previous }
+        let descriptions = [JSON(["Display Identifier": "external", "Current Space": ["ManagedSpaceID": 1, "type": 0, "uuid": "retry-space"]])]
+        TestScreen.descriptions = descriptions
+        let window = try XCTUnwrap(TestWindow(element: nil))
+        window.testScreen = screen
+        window.cgWindowID = 9001
+        var visible: Set<CGWindowID> = [window.cgID()]
+        let tracker = TrackedWindows<TestWindow>(onScreenIDs: { visible }, spaceForWindow: { _ in 1 })
+        tracker.add(window: window, atFront: false)
+        let delegate = WindowCloseTestDelegate(tracker: tracker)
+        let config = UserConfiguration(storage: TestConfigurationStorage())
+        config.setLayoutKeys(["tall"])
+        let manager = ScreenManager(screen: screen, delegate: delegate, userConfiguration: config)
+        let initial = expectation(description: "Single window tiled")
+        delegate.didReflow = { initial.fulfill() }
+        manager.updateSpace(to: Space(id: 1, type: CGSSpaceTypeUser, uuid: "retry-space"))
+        await fulfillment(of: [initial], timeout: 5)
+        XCTAssertEqual(manager.tiledWindowIDs, [9001])
+        TestScreen.descriptions = []
+        visible = []
+        let deferred = expectation(description: "Reflow waits for Space information")
+        deferred.isInverted = true
+        delegate.didReflow = { deferred.fulfill() }
+        let timer = ScreenManager.observeWindowClosures(on: { [manager] }, interval: 0.05, visibleIDs: { visible })
+        defer { timer.invalidate() }
+        await fulfillment(of: [deferred], timeout: 0.4)
+        XCTAssertEqual(manager.tiledWindowIDs, [9001], "Keep the old tile until a successful reflow")
+        TestScreen.descriptions = descriptions
+        let recovered = expectation(description: "Close retries without another input event")
+        delegate.didReflow = { recovered.fulfill() }
+        await fulfillment(of: [recovered], timeout: 5)
+        delegate.didReflow = nil
+        XCTAssertTrue(manager.tiledWindowIDs.isEmpty)
+    }
+}

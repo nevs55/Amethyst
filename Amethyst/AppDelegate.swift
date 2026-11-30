@@ -53,6 +53,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyManager: HotKeyManager<SIApplication>?
     private var permissionTimer: Timer?
     private var desktopEditor: DesktopLayoutEditor?
+    private var accessDashboard: WindowAccessDashboard?
     private let previewUpdater = PersonalPreviewUpdater()
     private let rememberedPinItem = NSMenuItem(title: "Remember Selected Window Pin", action: nil, keyEquivalent: "")
     private let disposeBag = DisposeBag()
@@ -496,21 +497,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showWindowControlStatus() {
-        let alert = NSAlert()
-        alert.messageText = "Window-Control Status"
-        alert.informativeText = windowManager?.windowAccessSummary ?? "Window-control permission is required to start managing windows."
-        alert.addButton(withTitle: "Done")
-        alert.addButton(withTitle: "Open Permission Settings")
-        alert.addButton(withTitle: "Retry Window Access")
-        let result = alert.runModal()
-        if result == .alertSecondButtonReturn {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-        } else if result == .alertThirdButtonReturn {
-            UserConfiguration.shared.refreshAccessibilityPermissions()
-            retileNow()
+        if accessDashboard == nil {
+            accessDashboard = WindowAccessDashboard()
+            accessDashboard?.trackedCount = { [weak self] in self?.windowManager?.trackedWindowCount(for: $0) ?? 0 }
+            accessDashboard?.retry = { [weak self] in
+                UserConfiguration.shared.refreshAccessibilityPermissions()
+                self?.retileNow()
+            }
         }
+        NSApp.activate(ignoringOtherApps: true)
+        accessDashboard?.showWindow(nil)
+        accessDashboard?.refresh()
     }
-
     @objc private func enableSavedLayout(_ sender: NSMenuItem) {
         let config = UserConfiguration.shared
         guard let manager = sender.representedObject as? ScreenManager<WindowManager<SIApplication>>,

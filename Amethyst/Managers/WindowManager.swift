@@ -421,16 +421,6 @@ extension WindowManager {
         markAllScreensForReflow()
     }
 
-    var windowAccessSummary: String {
-        let tracked = applications.keys.sorted().compactMap { pid -> String? in
-            guard let app = NSRunningApplication(processIdentifier: pid) else { return nil }
-            return "\(app.localizedName ?? "App"): \(trackedWindowCount(for: pid)) tracked windows"
-        }
-        let denied = deniedApplicationPIDs.sorted().compactMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
-        return (["Window-control permission: \(AXIsProcessTrusted() ? "granted" : "required")"]
-                + denied.map { "Access denied: \($0)" } + tracked).joined(separator: "\n")
-    }
-
     func setWindowPinned(_ pinned: Bool, forID id: Window.WindowID) {
         guard let window = windows.window(withID: id) else { return }
         restoredPinIDs.insert(id)
