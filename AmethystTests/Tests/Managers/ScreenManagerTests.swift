@@ -1139,6 +1139,7 @@ extension TallWindowCloseTests {
         let initial = expectation(description: "Single window tiled")
         delegate.didReflow = { initial.fulfill() }
         manager.updateSpace(to: Space(id: 1, type: CGSSpaceTypeUser, uuid: "retry-space"))
+        manager.setNeedsReflow()
         await fulfillment(of: [initial], timeout: 5)
         XCTAssertEqual(window.frame(), screen.frameIncludingDockAndMenu())
         TestScreen.descriptions = []
